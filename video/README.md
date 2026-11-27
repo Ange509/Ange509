@@ -23,8 +23,8 @@ générée entièrement par du code : chaque image est dessinée par `video.js` 
 4. Légende proposée :
    > Cette vidéo n'a été animée par personne 🤯 Les 5 réglages qui séparent une vidéo amateur d'une vidéo pro. Partie 2 : le prompt exact 👇
    > #motiondesign #ia #claude #montagevideo #createurdecontenu
-5. Ajoute ta voix off si tu veux : le texte à l'écran sert de script, scène par scène.
+5. La voix off est incluse (voix française de synthèse Kokoro, `ff_siwis`). Le texte est dans `voice.py`, une ligne par scène.
 
 ## Modifier / régénérer
 - Textes, couleurs, timings : tout est dans `video.js` (tableau `SCENES`, une entrée par scène).
-- Régénérer : `./make.sh sortie.mp4` (nécessite Node + Playwright/Chromium, Python 3 + numpy/scipy, ffmpeg).
+- Régénérer : `KOKORO_DIR=<dossier du modèle Kokoro> ./make.sh sortie.mp4` (sans `KOKORO_DIR` : version sans voix) (nécessite Node + Playwright/Chromium, Python 3 + numpy/scipy, ffmpeg).
