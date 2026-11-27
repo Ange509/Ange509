@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Motion Video</title>
+<style>
+  :root{
+    --blue:#2F4BFF; --blue2:#4F6BFF; --navy:#060A1C; --ink:#0D1233;
+    --light:#EDF0F7; --muted:#8A93B8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:#060A1C}
+  body{font-family:"Inter Display","Inter",sans-serif;-webkit-font-smoothing:antialiased;color:#fff}
+  #stage{position:absolute;inset:0;overflow:hidden}
+  .bg{position:absolute;inset:0;opacity:0}
+  #bg-dark{background:radial-gradient(120% 90% at 50% 40%,#111A44 0%,#070B22 55%,#03050F 100%)}
+  #bg-light{background:radial-gradient(120% 100% at 50% 30%,#F7F8FC 0%,#E9EDF6 60%,#DCE2F0 100%)}
+  #bg-blue{background:radial-gradient(110% 100% at 50% 20%,#4A66FF 0%,#2B45F2 45%,#1A2BC4 100%)}
+  .wave{position:absolute;border-radius:50%;border:2px solid rgba(140,160,255,.10);
+        box-shadow:inset 0 0 120px rgba(90,120,255,.10),0 0 80px rgba(60,90,255,.06)}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px)}
+  .scene{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
+         transform-origin:50% 50%}
+  .line{display:flex;flex-wrap:nowrap;justify-content:center;white-space:nowrap}
+  .w{display:inline-block;margin:0 .13em;will-change:transform,filter,opacity}
+  .h1{font-size:150px;font-weight:800;letter-spacing:-.045em;line-height:1.05}
+  .h2{font-size:104px;font-weight:800;letter-spacing:-.04em;line-height:1.12}
+  .h3{font-size:72px;font-weight:700;letter-spacing:-.03em;line-height:1.2}
+  .ink{color:var(--ink)} .blue{color:var(--blue)} .mut{color:#8E98C6}
+  .grad{background:linear-gradient(90deg,#fff 0%,#9FB0FF 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .glass{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));
+         border:1.5px solid rgba(255,255,255,.18);border-radius:40px;
+         box-shadow:0 40px 120px rgba(0,0,30,.55),inset 0 1px 0 rgba(255,255,255,.25);backdrop-filter:blur(20px)}
+  .wcard{background:rgba(255,255,255,.82);border:1.5px solid #fff;border-radius:40px;
+         box-shadow:0 40px 100px rgba(40,60,140,.18),0 6px 20px rgba(40,60,140,.08)}
+  .pill{display:inline-flex;align-items:center;gap:18px;padding:26px 54px;border-radius:999px;font-weight:800;
+        font-size:84px;letter-spacing:-.03em;background:linear-gradient(160deg,#1E2F9A,#0F1A66);
+        border:2px solid rgba(140,160,255,.35);box-shadow:0 0 80px rgba(70,100,255,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+  .chip{display:inline-flex;align-items:center;gap:14px;padding:18px 34px;border-radius:999px;font-size:40px;font-weight:700;
+        background:rgba(20,26,60,.85);border:1.5px solid rgba(255,255,255,.16);color:#fff}
+  .chip.l{background:#fff;color:var(--ink);border:1.5px solid #E2E6F2;box-shadow:0 10px 30px rgba(40,60,140,.12)}
+  .dot{width:14px;height:14px;border-radius:50%;background:currentColor}
+  .sphere{position:absolute;border-radius:50%;
+          background:radial-gradient(circle at 35% 30%,#fff 0%,#C9D3FF 18%,#6F86FF 50%,#2236C9 85%);
+          box-shadow:0 0 60px rgba(110,140,255,.6)}
+  .cube{position:absolute;border-radius:26%;background:linear-gradient(145deg,#8FA2FF,#3450FF 60%,#2236C9);
+        box-shadow:0 20px 50px rgba(40,70,255,.45),inset 0 2px 0 rgba(255,255,255,.5)}
+  .bar{position:absolute;width:6px;border-radius:3px;background:rgba(170,185,255,.55)}
+  .row{display:flex;align-items:center;gap:30px;padding:26px 36px;border-bottom:1.5px solid #EDF0F7}
+  .num{width:56px;height:56px;border-radius:16px;background:#EEF1FA;color:#5A6390;font-weight:700;font-size:30px;
+       display:flex;align-items:center;justify-content:center}
+  .rtxt{flex:1;font-size:54px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+  .tog{width:124px;height:68px;border-radius:999px;background:#D9DEEC;position:relative}
+  .knob{position:absolute;top:7px;left:7px;width:54px;height:54px;border-radius:50%;background:#fff;
+        box-shadow:0 4px 12px rgba(0,0,40,.25)}
+  .caret{display:inline-block;width:5px;height:1em;background:var(--blue2);vertical-align:-0.12em;margin-left:4px}
+  svg{overflow:visible}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs id="fdefs"></defs></svg>
+<div id="stage">
+  <div id="bg-dark" class="bg"></div>
+  <div id="bg-light" class="bg"></div>
+  <div id="bg-blue" class="bg"></div>
+  <div id="scenes" style="position:absolute;inset:0;z-index:5"></div>
+  <div id="vignette" style="position:absolute;inset:0;z-index:6;pointer-events:none;
+       background:radial-gradient(140% 120% at 50% 50%,transparent 60%,rgba(0,0,20,.28) 100%)"></div>
+</div>
+<script src="video.js"></script>
+</body>
+</html>
