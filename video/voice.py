@@ -1,16 +1,42 @@
-"""Voix off française (Kokoro TTS, voix ff_siwis) calée scène par scène.
-Usage : python3 voice.py timeline.json kokoro-v1.0.onnx voices-v1.0.bin out.wav
+"""Voix off française calée scène par scène.
+Usage :
+  python3 voice.py timeline.json kokoro-v1.0.onnx voices-v1.0.bin out.wav      (Kokoro, hors ligne)
+  python3 voice.py timeline.json elevenlabs:<voice_id> <dossier_cache> out.wav   (ElevenLabs ; clé dans l'en-tête xi-api-key,
+      lue depuis la variable ELEVENLABS_API_KEY si elle existe)
 """
 import json, sys
 import numpy as np
-from kokoro_onnx import Kokoro
 from scipy.signal import resample_poly
 
 tl = json.load(open(sys.argv[1]))
 TOTAL = tl['TOTAL']; START = [m['t'] for m in tl['MARKS']]
 END = START[1:] + [TOTAL]
-k = Kokoro(sys.argv[2], sys.argv[3])
 SR = 48000
+EL = sys.argv[2].startswith('elevenlabs:')
+if EL:
+    import hashlib, os, subprocess, urllib.request
+    VOICE_ID = sys.argv[2].split(':', 1)[1]; CACHE = sys.argv[3]; os.makedirs(CACHE, exist_ok=True)
+    KEY = os.environ.get('ELEVENLABS_API_KEY', 'proxy-injected')
+
+    def synth(text, speed):
+        sp = round(min(1.2, max(0.7, speed)), 2)
+        h = hashlib.sha1(f"{VOICE_ID}|{sp}|{text}".encode()).hexdigest()[:16]
+        mp3 = os.path.join(CACHE, h + '.mp3')
+        if not os.path.exists(mp3):
+            body = json.dumps({"text": text, "model_id": "eleven_multilingual_v2", "language_code": "fr",
+                               "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "style": 0.25, "speed": sp}}).encode()
+            req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE_ID}?output_format=mp3_44100_128",
+                                         data=body, headers={"xi-api-key": KEY, "Content-Type": "application/json"})
+            open(mp3, 'wb').write(urllib.request.urlopen(req, timeout=120).read())
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', mp3, '-f', 's16le', '-ac', '1', '-ar', '24000', '-'],
+                             capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.int16).astype(np.float64) / 32768, 24000
+    SPEEDS = (1.0, 1.08, 1.15, 1.2)
+else:
+    from kokoro_onnx import Kokoro
+    k = Kokoro(sys.argv[2], sys.argv[3])
+    def synth(text, speed): return k.create(text, voice='ff_siwis', speed=speed, lang='fr-fr')
+    SPEEDS = (1.08, 1.15, 1.22, 1.3, 1.38)
 
 # (index de scène, décalage en s, texte, fin max relative à la scène suivante)
 VO = [
@@ -49,12 +75,18 @@ out = np.zeros(int(TOTAL * SR) + SR)
 for idx, off, text, slack in VO:
     t0 = START[idx] + off
     limit = END[idx] + slack - t0
-    for speed in (1.08, 1.15, 1.22, 1.3, 1.38):
-        a, sr = k.create(text, voice='ff_siwis', speed=speed, lang='fr-fr')
+    for speed in SPEEDS:
+        a, sr = synth(text, speed)
         nzi = np.nonzero(np.abs(a) > 2e-3)[0]
         if len(nzi): a = a[max(0, nzi[0] - 240):nzi[-1] + 2400]
         if len(a) / sr <= limit: break
     a = resample_poly(a, SR, sr)
+    if len(a) / SR > limit + 0.05:  # dernier recours : accélère sans changer la hauteur
+        import subprocess
+        r = min(1.25, (len(a) / SR) / limit)
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f64le', '-ar', str(SR), '-ac', '1', '-i', '-',
+                              '-af', f'atempo={r:.3f}', '-f', 'f64le', '-'], input=a.tobytes(), capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, np.float64)
     s0 = int(t0 * SR)
     out[s0:s0 + len(a)] += a[:len(out) - s0]
     print(f"{t0:6.2f}s  {len(a)/SR:4.2f}s / {limit:4.2f}s  x{speed}  {text}")

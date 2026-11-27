@@ -185,15 +185,15 @@ vo = np.zeros(N); duckv = np.ones(N); duckfx = np.ones(N)
 if len(sys.argv) > 3:
     from scipy.io import wavfile as _wf
     _sr, v = _wf.read(sys.argv[3]); v = v.astype(np.float64) / 32768
-    v = hp(v, 90); v = v + 0.35 * bp(v, 2500, 6000)          # coupe le grave, ajoute de la présence
-    v = np.tanh(v * 2.2) / np.tanh(2.2)                      # compression douce
+    v = hp(v, 90); v = v + 0.12 * bp(v, 2500, 6000)          # coupe le grave, ajoute de la présence
+    v = np.tanh(v * 1.5) / np.tanh(1.5)                      # compression douce
     vo[:len(v)] = v[:N]
     env = lp(np.abs(vo), 6, 1); env = np.clip(env / (env.max() * 0.25 + 1e-9), 0, 1)
-    duckv = 1 - 0.6 * env; duckfx = 1 - 0.35 * env
+    duckv = 1 - 0.68 * env; duckfx = 1 - 0.35 * env
     vo_rev = fftconvolve(vo, ir)[:N] * 0.06
     vo = vo + vo_rev
-out = np.stack([mL * 0.9 * duckv + sfxL * 0.55 * duckfx + vo * 0.95,
-                mR * 0.9 * duckv + sfxR * 0.55 * duckfx + vo * 0.95], axis=1)[:int(TOTAL * SR)]
+out = np.stack([mL * 0.9 * duckv + sfxL * 0.55 * duckfx + vo * 1.4,
+                mR * 0.9 * duckv + sfxR * 0.55 * duckfx + vo * 1.4], axis=1)[:int(TOTAL * SR)]
 out = np.tanh(out / (np.abs(out).max() + 1e-9) * 1.3) * 0.89
 from scipy.io import wavfile
 wavfile.write(sys.argv[2], SR, (out * 32767).astype(np.int16))

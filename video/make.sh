@@ -8,7 +8,10 @@ mkdir -p "$WORK"
 
 [ -f "$WORK/segs.txt" ] || node render.js video "$WORK" 30 4
 node -e "const m=require('./video.js');console.log(JSON.stringify(m))" > "$WORK/timeline.json"
-if [ -n "${KOKORO_DIR:-}" ]; then
+if [ -n "${ELEVENLABS_VOICE:-}" ]; then
+  python3 voice.py "$WORK/timeline.json" "elevenlabs:$ELEVENLABS_VOICE" "$WORK/el_cache" "$WORK/voice.wav"
+  python3 audio.py "$WORK/timeline.json" "$WORK/audio.wav" "$WORK/voice.wav"
+elif [ -n "${KOKORO_DIR:-}" ]; then
   python3 voice.py "$WORK/timeline.json" "$KOKORO_DIR/kokoro-v1.0.onnx" "$KOKORO_DIR/voices-v1.0.bin" "$WORK/voice.wav"
   python3 audio.py "$WORK/timeline.json" "$WORK/audio.wav" "$WORK/voice.wav"
 else
