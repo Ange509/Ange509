@@ -184,7 +184,7 @@ const VO_LINES = [
   [8.4, "Il tombe…"],
   [9.6, "Il se relève."],
   [11.0, "Il retente."],
-  [12.8, "À vingt ans, le sol est juste là."],
+  [12.55, "À vingt ans, le sol est juste là."],
   [15.0, "Une chute ne coûte presque rien."],
   [17.6, "À quarante ans…"],
   [19.4, "la même chute vient de beaucoup plus haut."],

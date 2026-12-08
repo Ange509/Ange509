@@ -31,12 +31,16 @@ def ir_make(sec, decay, lpf, seed):
     r = lp(r, lpf); return r / (np.abs(r).sum() / 4)
 
 # ---------------- voix off ----------------
+MODEL = os.environ.get('MODEL', 'eleven_multilingual_v2')
+V3 = MODEL == 'eleven_v3'
+
 def synth(text, speed):
-    h = hashlib.sha1(f"{VOICE}|{speed}|{text}".encode()).hexdigest()[:16]
+    h = hashlib.sha1(f"{VOICE}|{MODEL}|{speed}|{text}".encode()).hexdigest()[:16]
     mp3 = os.path.join(CACHE, h + '.mp3')
     if not os.path.exists(mp3):
-        body = json.dumps({"text": text, "model_id": "eleven_multilingual_v2", "language_code": "fr",
-                           "voice_settings": {"stability": 0.42, "similarity_boost": 0.8, "style": 0.35, "speed": speed}}).encode()
+        vs = {"stability": 0.5, "similarity_boost": 0.8} if V3 else \
+             {"stability": 0.42, "similarity_boost": 0.8, "style": 0.35, "speed": speed}
+        body = json.dumps({"text": text, "model_id": MODEL, "language_code": "fr", "voice_settings": vs}).encode()
         req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE}?output_format=mp3_44100_128",
                                      data=body, headers={"xi-api-key": KEY, "Content-Type": "application/json"})
         open(mp3, 'wb').write(urllib.request.urlopen(req, timeout=120).read())
@@ -48,9 +52,14 @@ def synth(text, speed):
 
 vo = np.zeros(N); timing = []
 for ln in tl['VO']:
-    for sp in (0.9, 0.96, 1.03, 1.1, 1.17):
+    for sp in ((1.0,) if V3 else (0.9, 0.96, 1.03, 1.1, 1.17)):   # v3 : pas de réglage de vitesse
         a = synth(ln['text'], sp)
         if len(a) / SR <= ln['limit']: break
+    if len(a) / SR > ln['limit']:  # trop long : accélère légèrement sans changer la hauteur
+        r = min(1.25, len(a) / SR / ln['limit'])
+        a = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f64le', '-ar', str(SR), '-ac', '1', '-i', '-',
+                          '-af', f'atempo={r:.3f}', '-f', 'f64le', '-'], input=a.tobytes(), capture_output=True, check=True).stdout, np.float64)
+        sp = round(r, 2)
     put(vo, ln['t'], a)
     timing.append({'t': ln['t'], 'd': round(len(a) / SR, 2), 'text': ln['text']})
     print(f"{ln['t']:5.1f}s  {len(a)/SR:4.2f}/{ln['limit']:4.2f}s  x{sp}  {ln['text']}")
